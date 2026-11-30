@@ -24,6 +24,9 @@ registered RPC 1:1 as a typed glaze route.
 - **In-process transport**: the backend serves RVT1 over a pipe pair
   inside the host process; the static require of `app/backend.rkt` keeps
   `raco exe` embedding working for packaged builds (S6).
+- **0.2.0 scope**: carrier + 51-RPC surface (17 new `agent-*` RPCs over the
+  session-scoped agent engine, `racket/booklight/agent.rkt`) + agent journey
+  with pixel evidence in `host/verify.rkt`.
 - **S1 scope**: carrier + 34-RPC surface + harness probe page + real-window
   verify. The probe page (`probe.html`) is harness-only, never product UI.
 - **S2 scope**: product web UI (`index.html` + `app.css` + `app.js`) —

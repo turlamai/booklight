@@ -5,6 +5,66 @@ All notable changes to Booklight are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
+The prototype's Agent task feature ships (#101, #92): human and agent share
+one corpus, and every modification is a reviewed, reversible transaction.
+
+### Added
+
+- **Agent 任务 screen** (prototype `agent.html` is the contract): scoped
+  session grants per sample document (read / annotate / page edits, granted
+  separately), staged tasks (scope → search → resolve → proposals) with
+  stop / take-over / resume, evidence cards with anchors (revision, page,
+  normalized rect, exact quote), editable annotation proposals, page-direction
+  proposals, batch review with one-time approval when write grants are
+  missing, version-staleness blocking with proposal refresh, per-transaction
+  undo, an audit trail and a JSON task-record export. Boundaries are declared
+  in the UI per AGENT-INTERFACE.md §12: local sample corpus only, no MCP/CLI
+  transport, no OCR, no external send, session-scoped state.
+- Engine: `racket/booklight/agent.rkt` owns all agent state (grant lifecycle,
+  phase thread, evidence, proposals, transactions with revision guards,
+  audit) behind 17 typed RPCs; the web UI only renders snapshots and forwards
+  intent. `rivet-schema.json` grows 34 → 51 RPCs; `glaze-schema.json`
+  regenerated; `scripts/check-rpc-surface.py` and the schema gate pass.
+- Settings gains「Agent 连接与权限」; the titlebar gains the Agent entry with
+  the live task status. All strings cross the `shared/i18n` single source
+  (new `ui.agent.*` / `backend.error.agent.*` keys, zh + en).
+- `host/verify.rkt` gains a 9-step agent journey with pixel evidence
+  (`.glaze/verify/booklight-host-agent.png`); `racket/tests/agent-test.rkt`
+  covers the engine (grants, staged phases, staleness, undo, mid-task
+  revocation, audit, export).
+
+### Fixed
+
+- The product page no longer renders the prototype's review canvas inside
+  the real carrier window: the fake traffic lights, the rounded floating
+  1180×760 window shell and the gradient backdrop are prototype-presentation
+  only; the UI now fills the native window's client area (#101, user-visible
+  defect found during real-window acceptance). Dark tokens move to
+  `<html>`, so the body backdrop and the dialogs follow the app appearance
+  (dialogs previously stayed light in dark mode). The S2 journey is
+  unaffected; the review canvas remains in `design/prototype/` where it
+  belongs.
+
+### Changed
+
+- Prototype alignment (#92 product-side): `host/web/app.css` drops its
+  sub-12px copies to meet the shared 12px floor (`.tiny`, `.fpath`,
+  `.side-item small`, `.aloc`, `.hint`, `.sg`, `.deck .cnt`, `.ccard .csrc`,
+  `.ficon` 9px→12px at 38×46, `.rcard .acts .btn` 11px/24px→12px/28px);
+  `#themeBtn`/`#sidebarBtn` use inline SVG line icons (icon = current theme,
+  label = target theme) on the quiet `.iconbtn` base; the product surface
+  gains `:focus-visible` outlines and honors `prefers-reduced-motion`, with
+  the S5 journey smooth-scroll assertion branching on it. Tokens come from
+  the shared.css contrast pass (#93: `--accent`, `--danger`, `--success`,
+  new `--accent-contrast`) and reach the UI through the carrier装配.
+- Prototype-side cleanup (declared in #101): `research.html` drops the stale
+  付费层 pill and title; the app shell's reading demo defaults align to the
+  contract (17px / 608px); AGENT-INTERFACE.md's commercial sentence reflects
+  the 2026-11-18 quality-first decision; shared.css header records the
+  deliberate drift from the retired native-host mirror.
+
 ## [0.1.0] - 2026-11-23
 
 Version line restarted at 0.1.0 with the glaze carrier (#75 S6). The native

@@ -4,7 +4,8 @@
 ;; runtime, so the updater embeds these constants. Keep them in sync with
 ;; VERSION and CHANGELOG.md (scripts/check-release-version.sh gates the
 ;; release; AGENTS.md lists this as a release checklist item). The version
-;; line restarted at 0.1.0 with the glaze carrier (#75 S6).
+;; line restarted at 0.1.0 with the glaze carrier (#75 S6); 0.2.0 adds the
+;; prototype's Agent task feature (#101).
 
 (provide app-version
          app-build
@@ -15,7 +16,7 @@
          update-public-key-b64
          default-update-base-url)
 
-(define app-version "0.1.0")
+(define app-version "0.2.0")
 (define app-build 1)
 (define app-identifier "site.jrtx.booklight")
 (define app-channel 'stable)
