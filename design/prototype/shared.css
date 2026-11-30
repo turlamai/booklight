@@ -1,5 +1,5 @@
 /* ==== Booklight 原型共享壳层 — tokens 与基础组件，见 design/DESIGN.md ==== */
-/* tokens 与 macos-host/Sources/RivetHost/Theme.swift 1:1；--mute/--line/--danger/--success 为宿主系统语义色的原型近似值。--accent-contrast 为原型新增：accent 之上的文字色，暗色下 accent 偏亮，改用深墨。 */
+/* tokens 与已退役的原生宿主镜像自此不再逐字节同步（SwiftUI 时代的 Theme.swift 已随三腿退役）：2026-11-26 对比度落地把 --accent/--accent-hover/--danger/--success 推进到 ≥4.5:1，并新增 --accent-contrast（accent 之上的文字色，暗色下 accent 偏亮，改用深墨）。产品只读取本文件，退役镜像不再回写。--mute/--line 仍是宿主系统语义色的原型近似值。 */
 :root {
   --bg: #F7F4EF; --sidebar: #EFEBE4; --panel: #FFFDF9; --panel-alt: #F2EEE7;
   --ink: #292524; --mute: #6F6860;
