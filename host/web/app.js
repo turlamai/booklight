@@ -171,6 +171,7 @@ function renderTabs() {
 }
 function closeDoc(d) {
   if (d.editBusy || d.annotationSave) return announce(t("ui.notes.save-pending"));
+  if (d.recoveryPending) { announce(t("ui.notes.recovery-pending")); return; }
   if (d.dirty) { announce(t("ui.pdf.pending-body")); return; }
   hideSelbar();
   docs = docs.filter(x => x !== d);
@@ -208,8 +209,9 @@ async function openPath(p) {
       }
       docs.push(d);
     }
+    hideSelbar();
     active = d;
-    if (kind === "pdf") { try { await loadAnnotations(); } catch (_) { active.annotations = []; } }
+    if (kind === "pdf" && !d.annotationsLoaded) await loadAnnotations(d);
     await rpc("update-recents", { path: p, page: kind === "epub" ? d.chapter : d.page, scrollRatioScaled: 0 });
     settings = await rpc("get-settings", {});
     await renderReader();
@@ -223,6 +225,7 @@ let readerRenderVersion = 0;
 async function renderReader() {
   if (!active) return renderLibrary();
   const d = active;
+  $("#statusSave").textContent = d.annotationSave ? t("ui.notes.save-pending") : d.recoveryPending ? t("ui.notes.recovery-pending") : "";
   const version = ++readerRenderVersion;
   const current = () => active === d && version === readerRenderVersion && !$("#view-reader").hidden;
   hideSelbar();
@@ -359,20 +362,38 @@ function paintAnnotations() {
     });
   });
 }
-async function loadAnnotations() {
+async function loadAnnotations(d = active) {
+  if (!d) return;
+  if (d.annotationsLoaded) return;
+  if (d.annotationLoad) return d.annotationLoad;
+  d.annotationLoad = (async () => {
   const sidecar = !!(settings && settings.annotationSidecar);
-  const doc = await rpc("load-annotations", { pdfPath: active.path, sidecar });
+  const doc = await rpc("load-annotations", { pdfPath: d.path, sidecar });
   const data = doc.data ? JSON.parse(b64ToText(doc.data)) : {};
-  active.annotations = data.annotations || [];
-  active.bookmarks = data.bookmarks || [];
-  active.recoveryPending = !!doc.recoveryPending;
+  d.annotations = data.annotations || [];
+  d.bookmarks = data.bookmarks || [];
+  d.recoveryPending = !!doc.recoveryPending;
+  d.annotationsLoaded = true;
+  })();
+  try { await d.annotationLoad; } finally { d.annotationLoad = null; }
 }
-async function saveAnnotations() {
+async function saveAnnotations(d = active) {
+  if (!d || !d.annotationsLoaded) throw new Error("Annotations not loaded");
   const sidecar = !!(settings && settings.annotationSidecar);
-  const payload = { annotations: active.annotations || [], bookmarks: active.bookmarks || [] };
+  const payload = { annotations: d.annotations || [], bookmarks: d.bookmarks || [] };
   const b64 = bytesToB64(new TextEncoder().encode(JSON.stringify(payload)));
-  await rpc("set-annotations", { pdfPath: active.path, sidecar, data: b64 });
-  active.recoveryPending = false;
+  const previous = d.annotationSave || Promise.resolve();
+  const job = previous.catch(() => {}).then(async () => {
+    try {
+      await rpc("set-annotations", { pdfPath: d.path, sidecar, data: b64 });
+      d.recoveryPending = false;
+    } catch (err) {
+      d.recoveryPending = true;
+      throw err;
+    }
+  });
+  d.annotationSave = job;
+  try { await job; } finally { if (d.annotationSave === job) d.annotationSave = null; }
 }
 function showSelbar(range) {
   const bar = $("#selbar");
@@ -399,13 +420,19 @@ function onPdfSelect() {
   showSelbar(range);
 }
 async function addAnnotation(color, kind) {
-  if (!pendingSelection) return;
+  if (!pendingSelection || !active || !active.annotationsLoaded) return;
+  const d = active;
   const a = Object.assign({ id: "a-" + Date.now() + "-" + Math.floor(Math.random() * 10000), color, kind, note: "", created: Math.floor(Date.now() / 1000) }, pendingSelection);
-  active.annotations = [...(active.annotations || []), a];
-  try { await saveAnnotations(); $("#statusSave").textContent = ""; }
-  catch (err) { $("#statusSave").textContent = t("ui.notes.save-failed", ""); }
+  d.annotations = [...(d.annotations || []), a];
   window.getSelection().removeAllRanges();
-  hideSelbar(); paintAnnotations(); renderSide();
+  hideSelbar(); paintAnnotations();
+  $("#statusSave").textContent = t("ui.notes.save-pending");
+  try { await saveAnnotations(d); }
+  catch (err) { /* document recovery flag is retained by saveAnnotations */ }
+  if (active === d) {
+    $("#statusSave").textContent = d.annotationSave ? t("ui.notes.save-pending") : d.recoveryPending ? t("ui.notes.save-failed", "") : "";
+    renderSide();
+  }
 }
 // ---- pending page edits (preview bytes; source untouched until save-as) --
 function renderPendingBar() {
@@ -542,20 +569,23 @@ function renderSide() {
   }
 }
 async function renderNotes(list) {
+  const d = active;
+  const current = () => active === d && sideTab !== "toc";
   list.innerHTML = '<div class="empty"></div>';
   try {
-    if (active.kind === "pdf" && active.annotations) {
+    if (d.annotationsLoaded) {
       // cached in-session doc (includes unsaved edits); refresh recovery flag
       const sidecar = !!(settings && settings.annotationSidecar);
-      const pend = await rpc("annotation-recovery-pending", { pdfPath: active.path, sidecar });
-      active.recoveryPending = !!pend;
+      const pend = await rpc("annotation-recovery-pending", { pdfPath: d.path, sidecar });
+      if (pend) d.recoveryPending = true;
     } else {
-      await loadAnnotations();
+      await loadAnnotations(d);
     }
-    $("#sideFoot").textContent = active.recoveryPending ? t("ui.notes.recovery-pending") : "";
-    const items = active.annotations || [];
+    if (!current()) return;
+    $("#sideFoot").textContent = d.recoveryPending ? t("ui.notes.recovery-pending") : "";
+    const items = d.annotations || [];
     list.innerHTML = "";
-    if (!items.length) { list.innerHTML = '<div class="empty"></div>'; $(".empty", list).textContent = t("ui.notes.empty"); return; }
+    if (!items.length) { list.innerHTML = '<div class="empty"></div>'; $(".empty", list).textContent = t("ui.notes.empty"); }
     items.forEach(a => {
       const row = document.createElement("div");
       row.className = "arow";
@@ -567,13 +597,21 @@ async function renderNotes(list) {
       $(".anote", row).textContent = a.note || "";
       list.appendChild(row);
     });
-    if (active.recoveryPending) {
+    if (d.recoveryPending) {
       const retry = document.createElement("button");
       retry.className = "btn"; retry.textContent = t("ui.notes.retry-save");
-      retry.addEventListener("click", async () => { await saveAnnotations(); renderSide(); });
+      retry.addEventListener("click", async () => {
+        try { await saveAnnotations(d); } catch (_) { /* keep retry available */ }
+        if (current()) {
+          $("#statusSave").textContent = d.annotationSave ? t("ui.notes.save-pending") : d.recoveryPending ? t("ui.notes.recovery-pending") : "";
+          renderSide();
+        }
+      });
       list.appendChild(retry);
     }
   } catch (err) {
+    if (!current()) return;
+    list.innerHTML = '<div class="empty"></div>';
     $(".empty", list).textContent = t("ui.notes.empty");
     $("#sideFoot").textContent = "";
   }
