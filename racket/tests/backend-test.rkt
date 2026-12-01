@@ -459,25 +459,14 @@
 (define-values (epub-text _e18) (call "epub-chapter-text" epub-path 2))
 (check-true (string-contains? epub-text "The quick brown fox"))
 
-;; Retired collection commands stay retired after an upgrade: the unknown-RPC
-;; error above is the whole contract, and the epub flows below never recreate
-;; a catalog even when an old native client invoked one before this check.
+;; Retired commands must never recreate a catalog.
 (check-false (file-exists? (build-path temp-config "library.json")))
 
 (define-values (epub-doc _e19) (call "epub-doc-text" epub-path 12 24000))
 (check-true (string-contains? epub-doc "--- 第 1 章 ---"))
 
-;; the guide.epub the live host was opening when requests stalled
-(define guide-src "/var/folders/y5/qjmwcjr92fb3_6wzf7vwwrhr0000gn/T/guide.epub")
-(when (file-exists? guide-src)
-  (define guide-path (path->string (build-path temp-config "guide.epub")))
-  (copy-file guide-src guide-path #t)
-  (define-values (guide-view _e20) (call "epub-open" guide-path))
-  (check-equal? (list-ref guide-view 0) "Rivet Field Guide")
-  (define-values (guide-html _e21) (call "epub-chapter-html" guide-path 2))
-  (check-true (and (regexp-match? #"RVT1" guide-html) #t))
-  (define-values (guide-text _e22) (call "epub-chapter-text" guide-path 2))
-  (check-true (string-contains? guide-text "milli-units")))
+;; The committed sample EPUB above is the portable regression fixture.
+;; Do not depend on a developer's private temporary file.
 
 ;; ---- split-paragraphs ----
 
