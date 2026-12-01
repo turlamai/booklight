@@ -1,24 +1,8 @@
 #lang racket/base
 
-;; PDFGist Rivet backend: the hosts' single data channel. Everything that
-;; lived in the old Rust backend (AI streaming, settings, annotations store,
-;; recents) plus what is naturally server-side in the new architecture
-;; (prompt assembly, provider presets, URL normalization, SSE decode).
-;;
-;; Streaming model: translate-text/summarize-text/chat return a StreamStart
-;; immediately and run the HTTP stream on a worker thread that emits
-;; stream-chunk events, then exactly one terminal event:
-;;   - stream-done  after [DONE]/EOF, or after stop-stream cancelled it
-;;   - stream-error with the provider error message on failure
-;; If the host cancels the RPC itself (RVT1 cancel), Rivet tears down the
-;; request custodian, the worker dies with it, and Rivet reports the
-;; "request cancelled" error — no terminal event is emitted in that path.
-;;
-;; Scaling conventions at the RPC boundary (RVT1 has no floats):
-;;   - RecentEntry.scroll-ratio-scaled = round(scroll_ratio * 100000)
-;;   - RecentEntry.last-read-ms        = last_read (unix s) * 1000
-;; Annotations cross as raw JSON bytes, so annotation rects keep their
-;; page-space floats verbatim; no milli-unit conversion applies there.
+;; Booklight application services. Streaming workers emit JSON DTOs via a
+;; service-owned event sink; stop-stream cancels the worker custodian.
+;; Preserve existing scaled integer values and annotation byte formats.
 
 (require json
          racket/file
