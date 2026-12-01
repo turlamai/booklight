@@ -159,6 +159,9 @@ function renderTabs() {
   });
 }
 function closeDoc(d) {
+  if (d.editBusy || d.annotationSave) return announce(t("ui.notes.save-pending"));
+  if (d.dirty) { announce(t("ui.pdf.pending-body")); return; }
+  hideSelbar();
   docs = docs.filter(x => x !== d);
   if (active === d) active = docs[docs.length - 1] || null;
   if (active) renderReader(); else renderLibrary();
@@ -387,57 +390,76 @@ function renderPendingBar() {
     $("#editUndo").disabled = !(active.undo || []).length;
   }
 }
-async function scratchPath() {
-  const r = await post("/api/host/scratch", { data: bytesToB64(active.bytes) });
-  return r.json && r.json.path;
+async function scratchPath(bytes) {
+  const r = await post("/api/host/scratch", { data: bytesToB64(bytes) });
+  if (r.status < 200 || r.status >= 300 || !r.json || !r.json.path)
+    throw new Error(t("ui.pages.edit-failed"));
+  return r.json.path;
+}
+async function writeEditedBytes(dest, data) {
+  const r = await post("/api/host/write", { path: dest, data });
+  if (r.status < 200 || r.status >= 300)
+    throw new Error(t("ui.pages.edit-failed"));
 }
 async function applyEdit(kind) {
-  if (!active || active.kind !== "pdf") return;
-  const old = active.bytes;
+  if (!active || active.kind !== "pdf" || active.editBusy) return;
+  const d = active, old = d.bytes, page = d.page;
+  d.editBusy = true;
+  try {
   let next = null;
-  const p = await scratchPath();
-  if (kind === "rotate") next = await rpc("edit-rotate-pages", { path: p, pages: [active.page], delta: 90 });
-  else if (kind === "delete") { if (active.pageCount <= 1) return announce(t("ui.pages.edit-failed")); next = await rpc("edit-delete-pages", { path: p, pages: [active.page] }); }
-  else if (kind === "blank") next = await rpc("edit-insert-blank-after", { path: p, page: active.page });
+  const p = await scratchPath(old);
+  if (kind === "rotate") next = await rpc("edit-rotate-pages", { path: p, pages: [page], delta: 90 });
+  else if (kind === "delete") { if (d.pageCount <= 1) return announce(t("ui.pages.edit-failed")); next = await rpc("edit-delete-pages", { path: p, pages: [page] }); }
+  else if (kind === "blank") next = await rpc("edit-insert-blank-after", { path: p, page: page });
   else if (kind === "append") {
     const r = await post("/api/dialog/open", { title: t("ui.pages.merge"), filters: [[t("ui.filter.pdf"), "*.pdf"]] });
     const other = r.json && r.json.path; if (!other) return;
     next = await rpc("edit-append-doc", { path: p, otherPath: other });
   } else if (kind === "extract") {
-    const bytes = await rpc("edit-extract-pages", { path: p, pages: [active.page] });
-    return exportBytes(bytes, "extract.pdf");
+    const bytes = await rpc("edit-extract-pages", { path: p, pages: [page] });
+    return await exportBytes(bytes, "extract.pdf");
   } else if (kind === "bake") {
-    next = await rpc("edit-bake-text", { path: p, watermarkText: active.title, watermarkSize: 24, watermarkOpacityMilli: 300, boxes: [] });
+    next = await rpc("edit-bake-text", { path: p, watermarkText: d.title, watermarkSize: 24, watermarkOpacityMilli: 300, boxes: [] });
   }
-  if (!next) return;
-  active.undo = [...(active.undo || []), old];
-  active.bytes = b64ToBytes(next);
-  active.pdf = null; active.dirty = true;
-  active.page = 1;
-  await renderReader();
+  if (!next || !docs.includes(d) || d.bytes !== old) return;
+  d.undo = [...(d.undo || []), old];
+  d.bytes = b64ToBytes(next);
+  d.pdf = null; d.dirty = true;
+  d.page = 1;
+  if (active === d) await renderReader();
+  } catch (err) { announce(t("ui.pages.edit-failed")); }
+  finally { d.editBusy = false; }
 }
 async function exportBytes(b64, name) {
   const r = await post("/api/dialog/save", { defaultName: name });
   const dest = r.json && r.json.path; if (!dest) return;
-  await post("/api/host/write", { path: dest, data: b64 });
+  await writeEditedBytes(dest, b64);
   announce(t("ui.settings.saved"));
 }
 async function undoEdit() {
-  if (!active.undo || !active.undo.length) return;
+  if (!active || active.editBusy || !active.undo || !active.undo.length) return;
   active.bytes = active.undo.pop();
   active.pdf = null; active.dirty = active.undo.length > 0; active.page = 1;
   await renderReader();
 }
 async function discardEdit() {
+  if (!active || active.editBusy) return;
   active.bytes = active.originalBytes; active.undo = []; active.pdf = null; active.dirty = false; active.page = 1;
   await renderReader();
 }
 async function saveEdit() {
-  const r = await post("/api/dialog/save", { defaultName: fileName(active.path) });
-  const dest = r.json && r.json.path; if (!dest) return;
-  await post("/api/host/write", { path: dest, data: bytesToB64(active.bytes) });
-  active.dirty = false; active.undo = [];
-  renderPendingBar(); announce(t("ui.settings.saved"));
+  if (!active || active.kind !== "pdf" || active.editBusy) return;
+  const d = active, bytes = d.bytes;
+  d.editBusy = true;
+  try {
+    const r = await post("/api/dialog/save", { defaultName: fileName(d.path) });
+    const dest = r.json && r.json.path; if (!dest) return;
+    await writeEditedBytes(dest, bytesToB64(bytes));
+    if (d.bytes === bytes) { d.dirty = false; d.undo = []; }
+    if (active === d) renderPendingBar();
+    announce(t("ui.settings.saved"));
+  } catch (err) { announce(t("ui.pages.edit-failed")); }
+  finally { d.editBusy = false; }
 }
 async function gotoChapter(n) {
   if (!active || active.kind !== "epub") return;
