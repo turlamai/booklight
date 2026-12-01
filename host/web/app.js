@@ -205,8 +205,16 @@ async function openPath(p) {
 }
 
 // ---- reader --------------------------------------------------------------
+let readerRenderVersion = 0;
 async function renderReader() {
   if (!active) return renderLibrary();
+  const d = active;
+  const version = ++readerRenderVersion;
+  const current = () => active === d && version === readerRenderVersion && !$("#view-reader").hidden;
+  hideSelbar();
+  d.shell = null;
+  $("#prose").innerHTML = "";
+  $("#pdfMenuBtn").hidden = true;
   $("#view-library").hidden = true;
   $("#view-reader").hidden = false;
   $("#view-settings").hidden = true;
@@ -222,20 +230,23 @@ async function renderReader() {
     $("#nextChapter").disabled = active.chapter >= active.view.chapters;
     $("#readTheme").disabled = false; $("#fontMinus").disabled = false; $("#fontPlus").disabled = false;
     $("#pdfMenuBtn").hidden = true; $("#pendingbar").hidden = true; hideSelbar();
-    await renderChapter();
+    await renderChapter(d, current);
   } else {
     $("#docSub").textContent = t("ui.viewer.pdf-info", active.pageCount || "…");
     $("#chapterStatus").textContent = t("ui.viewer.page-status", active.page, active.pageCount || 0);
     $("#prevChapter").disabled = active.page <= 1;
     $("#nextChapter").disabled = active.page >= (active.pageCount || 1);
     $("#readTheme").disabled = true; $("#fontMinus").disabled = true; $("#fontPlus").disabled = true;
-    await renderPdf();
+    await renderPdf(d, current);
   }
+  if (!current()) return;
   renderSide();
   applyTheme();
 }
-async function renderChapter() {
-  const html = await rpc("epub-chapter-html", { path: active.path, index: active.chapter });
+async function renderChapter(d, current) {
+  const chapter = d.chapter;
+  const html = await rpc("epub-chapter-html", { path: d.path, index: chapter });
+  if (!current() || d.chapter !== chapter) return;
   const doc = new DOMParser().parseFromString(b64ToText(html), "text/html");
   doc.querySelectorAll("script,style,link,iframe,object").forEach(n => n.remove());
   const prose = $("#prose");
@@ -275,13 +286,20 @@ function rectToView(viewport, r) {
   const [x2, y2] = viewport.convertToViewportPoint(r.x + r.width, r.y + r.height);
   return { left: Math.min(x1, x2), top: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
 }
-async function renderPdf() {
+async function renderPdf(d, current) {
+  const bytes = d.bytes;
+  const pageNumber = d.page;
+  const valid = () => current() && d.bytes === bytes && d.page === pageNumber;
   const lib = await ensurePdfjs();
-  if (!active.pdf) {
-    active.pdf = await lib.getDocument(Object.assign({ data: active.bytes.slice(0) }, PDF_FONTS)).promise;
-    active.pageCount = active.pdf.numPages;
+  if (!valid()) return;
+  if (!d.pdf) {
+    const pdf = await lib.getDocument(Object.assign({ data: bytes.slice(0) }, PDF_FONTS)).promise;
+    if (!valid()) { await pdf.destroy(); return; }
+    d.pdf = pdf;
+    d.pageCount = pdf.numPages;
   }
-  const page = await active.pdf.getPage(active.page);
+  const page = await d.pdf.getPage(pageNumber);
+  if (!valid()) return;
   const viewport = page.getViewport({ scale: 1.5 });
   const prose = $("#prose");
   prose.innerHTML = "";
@@ -299,11 +317,12 @@ async function renderPdf() {
   hl.className = "hl-layer";
   wrap.append(canvas, tl, hl);
   prose.appendChild(wrap);
-  active.shell = { wrap, canvas, tl, hl, viewport, page };
   await Promise.all([
     page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise,
     lib.renderTextLayer({ textContentSource: page.streamTextContent(), container: tl, viewport }).promise,
   ]);
+  if (!valid()) return;
+  d.shell = { wrap, canvas, tl, hl, viewport, page };
   paintAnnotations();
   $("#docSub").textContent = t("ui.viewer.pdf-info", active.pageCount);
   $("#chapterStatus").textContent = t("ui.viewer.page-status", active.page, active.pageCount);
@@ -442,14 +461,16 @@ async function saveEdit() {
 async function gotoChapter(n) {
   if (!active || active.kind !== "epub") return;
   active.chapter = Math.min(Math.max(1, n), active.view.chapters);
-  await rpc("update-recents", { path: active.path, page: active.chapter, scrollRatioScaled: 0 });
-  await renderReader();
+  const d = active, target = d.chapter;
+  const rendering = renderReader();
+  await Promise.all([rendering, rpc("update-recents", { path: d.path, page: target, scrollRatioScaled: 0 })]);
 }
 async function gotoPage(n) {
   if (!active || active.kind !== "pdf") return;
   active.page = Math.min(Math.max(1, n), active.pageCount || 1);
-  await rpc("update-recents", { path: active.path, page: active.page, scrollRatioScaled: 0 });
-  await renderReader();
+  const d = active, target = d.page;
+  const rendering = renderReader();
+  await Promise.all([rendering, rpc("update-recents", { path: d.path, page: target, scrollRatioScaled: 0 })]);
 }
 
 // ---- sidebar (toc / notes tabs) -----------------------------------------
