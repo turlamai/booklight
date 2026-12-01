@@ -7,7 +7,7 @@ The single Glaze web UI calls `app/direct-api.rkt` directly, with JSON DTO conve
 - **Carrier**: production runs glaze's first-class HTTP adapter on
   127.0.0.1 with a per-launch token; `BOOKLIGHT_TRANSPORT=native` switches
   to the GLZ1 carrier for development. Same decision shape as podlens#63.
-- **Contract**: `glaze-schema.json` is the committed typed route baseline. The existing schema snapshot remains a migration compatibility check until #107 removes it; production does not load it.
+- **Contract**: `glaze-schema.json` is the committed typed route baseline. `api-contract.json` records application DTOs and public API signatures independently of the transport.
 - **Boundary conventions**: Bytes arguments/results ride base64 strings
   (no line separators); enums (projected as record kinds in the schema)
   ride strings validated against their case list; Void/record/list ride
@@ -70,7 +70,7 @@ The single Glaze web UI calls `app/direct-api.rkt` directly, with JSON DTO conve
 racket host/main.rkt        # manual dev window (token-gated)
 racket host/verify.rkt      # real-window evidence, exit 1 on fail
 bash host/linux-verify.sh   # headless Linux (Xvfb + /run/user bus)
-python scripts/check-rpc-surface.py   # route surface vs rivet-schema.json
+python scripts/check-rpc-surface.py   # route surface vs api-contract.json
 ```
 
 Evidence lands in `.glaze/verify/` (boot + S1 + S2 post-journey PNGs and
