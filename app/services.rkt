@@ -86,7 +86,7 @@
 ;; RPC receives (Booklight's own provider instructions are intentionally not
 ;; presented as document content).
 ;; effective app appearance, paper/night force the light/dark reader page
-;; surface. Font scale crosses as permille because RVT1 has no floats.
+;; surface. Font scale crosses as permille for the stable API contract.
 
 
 ;; Hosts can read the active backend locale (zh default); set-locale updates
@@ -256,9 +256,7 @@
 
 ;; context-label feeds the `=== 文档内容（label）===` header so the prompt
 ;; matches the old UI byte for byte (第 N 页 / 选区 / 全文前 N 页).
-;; History elements cross the wire as [role content] pairs: Rivet converts
-;; named records only at the top level of an argument, so a
-;; (List (List String)) shape is what the generated clients produce.
+;; History uses [role content] pairs to preserve the public JSON contract.
 (define (service-chat context-text context-label history user-message)
   (define lang (settings-language-name))
   (define history-pairs
@@ -504,7 +502,7 @@
 
 ;; ---- agent tasks (session-scoped demo engine, AGENT-INTERFACE.md §12) ----
 
-;; RVT1 has no floats: anchor rects cross as normalized CropBox milli-units
+;; Anchor rects use normalized CropBox milli-units
 ;; (0..1000, top-left origin). Status/type enums project as strings. The
 ;; engine owns all state; these RPCs are thin typed wrappers.
 
