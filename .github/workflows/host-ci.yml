@@ -1,6 +1,6 @@
 name: glaze carrier
 
-# #75 S1: the glaze carrier + 34-RPC surface over rivet/bridge on every
+# Direct Glaze carrier and application API on every
 # declared platform. Route-surface gate + real-window journey evidence
 # (PNG + typed report), no host AX dependency.
 on:
@@ -41,7 +41,7 @@ jobs:
         run: |
           raco glaze schema write
           git diff --exit-code -- glaze-schema.json
-      - name: Route surface vs rivet-schema.json
+      - name: Route surface vs api-contract.json
         shell: bash
         run: python scripts/check-rpc-surface.py
 
