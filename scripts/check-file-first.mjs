@@ -17,6 +17,7 @@ const absent = [
   "linux",
   "rivet.rktd",
   "app/backend.rkt",
+  "rivet-schema.json",
 ];
 const failures = [];
 for (const path of absent) {
