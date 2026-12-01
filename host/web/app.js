@@ -12,7 +12,18 @@ const e2e = params.get("e2e") === "1";
 
 let I18N = { zh: {}, en: {} };
 let lang = localStorage.getItem("booklight-lang") || "zh";
-let appTheme = localStorage.getItem("booklight-theme") || "light";
+const appThemeMedia = window.matchMedia("(prefers-color-scheme: dark)");
+function loadAppThemePreference() {
+  try {
+    const value = localStorage.getItem("booklight-theme");
+    return value === "dark" || value === "light" ? value : null;
+  } catch { return null; }
+}
+let appThemePreference = loadAppThemePreference();
+function resolveAppTheme() {
+  return appThemePreference || (appThemeMedia.matches ? "dark" : "light");
+}
+let appTheme = resolveAppTheme();
 let settings = null;
 let docs = [];            // open documents: {path, kind, title, view, chapter, page}
 let active = null;        // active doc
@@ -601,7 +612,18 @@ function wire() {
   $("#openBtn").addEventListener("click", openViaDialog);
   $("#openCta").addEventListener("click", openViaDialog);
   $("#sidebarBtn").addEventListener("click", () => { sideVisible = !sideVisible; if (active) renderReader(); else $("#sidebar").hidden = !sideVisible; });
-  $("#themeBtn").addEventListener("click", () => { appTheme = appTheme === "dark" ? "light" : "dark"; localStorage.setItem("booklight-theme", appTheme); applyTheme(); });
+  $("#themeBtn").addEventListener("click", () => {
+    appThemePreference = appTheme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("booklight-theme", appThemePreference); } catch { /* retain session preference */ }
+    appTheme = resolveAppTheme();
+    applyTheme();
+  });
+  appThemeMedia.addEventListener("change", () => {
+    if (appThemePreference === null) {
+      appTheme = resolveAppTheme();
+      applyTheme();
+    }
+  });
   $("#langBtn").addEventListener("click", async () => {
     lang = lang === "zh" ? "en" : "zh";
     localStorage.setItem("booklight-lang", lang);
