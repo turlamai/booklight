@@ -699,6 +699,10 @@
        (define existing (unbox service-owner))
        (set-box! service-owner #f)
        existing)))
-  (when owner (custodian-shutdown-all owner))
+  ;; Allow the managed updater to cancel and remove its partial artifact
+  ;; before terminating the application's remaining background resources.
+  (when owner
+    (dynamic-wind void reset-update-state!
+                  (lambda () (custodian-shutdown-all owner))))
   (with-streams-lock (lambda () (hash-clear! streams)))
   (void))
