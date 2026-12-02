@@ -10,10 +10,7 @@ on:
 
 env:
   GLAZE_PIN: f23a4049621565b838e6183e83da9f7c526d1aba
-  # rivet/bridge landed in turlamai/rivet#493 (glaze#159 extraction).
-  GLAZE_RIVET_PIN: 0db8b76396f70dde6d0a9c7935a0bd91d8c066f3
-  # The Windows verified-TLS installer reads RIVET_PIN; the carrier pins the
-  # rivet revision glaze itself is built against (same pairing as podlens).
+  # Temporary application updater dependency only; Glaze has no Rivet dependency.
   RIVET_PIN: 0db8b76396f70dde6d0a9c7935a0bd91d8c066f3
   # GPU-less hosted runners have no DRI3 device; WebKitGTK must fall back
   # to the software path or webview startup crashes (glaze docs/ci.md).
@@ -34,7 +31,7 @@ jobs:
       - name: Install pinned Rivet + Glaze (catalog)
         shell: bash
         run: |
-          raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#${GLAZE_RIVET_PIN}"
+          raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#${RIVET_PIN}"
           raco pkg install --auto --no-docs "https://github.com/turlamai/glaze.git#${GLAZE_PIN}"
       - name: Glaze schema baseline must be committed current
         shell: bash
@@ -81,7 +78,7 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#${GLAZE_RIVET_PIN}"
+          raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#${RIVET_PIN}"
           raco pkg install --auto --no-docs "https://github.com/turlamai/glaze.git#${GLAZE_PIN}"
       - name: Linux webview runtime deps
         if: runner.os == 'Linux'
