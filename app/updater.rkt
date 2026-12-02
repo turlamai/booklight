@@ -8,8 +8,7 @@
 ;; stall/total watchdog, cancellation and the terminal state. This module
 ;; supplies the product identity, feed, staging paths, and the AppImage
 ;; in-place swap, then maps the snapshot onto the JSON wire shape the UI
-;; polls through `update-state` (RVT1 events are thread-local, so a
-;; background thread cannot emit them directly).
+;; polls through `update-state`; the UI does not depend on worker events.
 ;;
 ;; Updater bookkeeping (lastUpdateCheckAt, rolloutBucket) does NOT ride the
 ;; settings.json document: that file must stay byte-compatible with v1
@@ -148,9 +147,8 @@
 
 (define (save-updater-prefs! prefs)
   (make-directory* (config-dir-path))
-  (with-output-to-file (updater-state-path)
-    (lambda () (write-json prefs))
-    #:exists 'replace))
+  (call-with-atomic-output-file (updater-state-path)
+    (lambda (out _temporary-path) (write-json prefs out))))
 
 (define (pref-with prefs key value)
   (hash-set prefs key value))
