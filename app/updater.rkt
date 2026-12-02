@@ -86,6 +86,8 @@
 
 (define update-state (box (idle-snapshot)))
 (define updater-box (box #f))
+;; Serialize instance replacement, download launch and shutdown.
+(define updater-command-lock (make-semaphore 1))
 
 (define (state-set! key value)
   (set-box! update-state (hash-set (unbox update-state) key value)))
@@ -118,6 +120,9 @@
       (unbox update-state)))
 
 (define (reset-update-state!)
+  (call-with-semaphore updater-command-lock reset-update-state/locked!))
+
+(define (reset-update-state/locked!)
   ;; Dropping an instance while its worker runs would orphan the download;
   ;; land it on the terminal cancelled phase first.
   (define instance (unbox updater-box))
@@ -298,6 +303,14 @@
 ;; failed/cancelled download and clears it on a new check.
 (define (perform-check!)
   (cond
+    [(not (semaphore-try-wait? updater-command-lock))
+     (hasheq 'status "error" 'message "an update check or download is already running")]
+    [else
+     (dynamic-wind void perform-check/locked!
+                   (lambda () (semaphore-post updater-command-lock)))]))
+
+(define (perform-check/locked!)
+  (cond
     [(instance-busy?)
      (hasheq 'status "error"
              'message "an update check or download is already running")]
@@ -336,6 +349,12 @@
 ;; ---------- download ----------
 
 (define (start-download!)
+  (unless (semaphore-try-wait? updater-command-lock)
+    (error 'start-download! "an update check or download is already running"))
+  (dynamic-wind void start-download/locked!
+                (lambda () (semaphore-post updater-command-lock))))
+
+(define (start-download/locked!)
   (define instance (unbox updater-box))
   (unless instance
     (error 'start-download! "no update is available; run a check first"))
