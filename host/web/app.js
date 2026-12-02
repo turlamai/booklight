@@ -651,7 +651,7 @@ async function boot() {
   $("#readTheme").value = readTheme;
   applyI18n(); applyTheme(); renderLibrary();
   wire(); wireS4(); wireDrop(); wireAgent();
-  try { agentSnap = await rpc("agent-state"); renderAgentChrome(); } catch (_) {}
+  try { if (await readAgentSnapshot()) renderAgentChrome(); } catch (_) {}
   if (e2e) {
     const gate = await post("/api/host/e2e", {});
     if (gate.json && gate.json.enabled) {
@@ -880,7 +880,7 @@ async function showSettings() {
   $("#testMsg").hidden = true; $("#savedMsg").hidden = true;
   $("#statusText").textContent = t("ui.settings.privacy");
   try {
-    agentSnap = await rpc("agent-state");
+    await readAgentSnapshot();
     renderAgentSettings();
     renderAgentChrome();
   } catch (_) {}
