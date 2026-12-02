@@ -34,6 +34,7 @@
                   updater-config
                   verify-signed-manifest
                   write-signed-manifest
+                  payload-bytes->manifest
                   read-ed25519-private-key
                   bytes->ed25519-public-key)
          ;; Transport injection for the managed worker: tests only.
@@ -320,6 +321,23 @@
                  (string-append "Booklight-9.9.9.zip")))
     (delete-file priv-path)
     (delete-file artifact-file))
+
+  (test-case "existing Glaze release payload is accepted by managed updater"
+    ;; Exact artifact field shape emitted by scripts/make-update-manifest.sh.
+    ;; The historical feed includes signature:null, not a component key.
+    (define payload
+      (hasheq 'schema 1 'application_id app-identifier
+              'version "0.2.0" 'build 1 'channel "stable"
+              'published_at "2026-11-30T00:00:00Z"
+              'minimum_version "0.0.0" 'previous_version 'null
+              'rollback_allowed #t 'rollout 100
+              'artifacts
+              (list (hasheq 'platform "linux" 'architecture "x64"
+                            'url "https://example.com/booklight-0.2.0-linux-x64.tar.gz"
+                            'sha256 (make-string 64 #\0) 'size 128
+                            'installer "tar.gz" 'arguments '() 'signature 'null))))
+    (define parsed (payload-bytes->manifest (jsexpr->bytes payload)))
+    (check-equal? (update-manifest-version parsed) "0.2.0"))
 
   (test-case "embedded release identity is coherent"
     (check-equal? app-identifier "site.jrtx.booklight")
