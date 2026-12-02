@@ -4,10 +4,8 @@ on:
     branches: [main]
   pull_request:
 
-# Single source of truth for the rivet pin the Racket engine tests against;
-# the glaze carrier pins live in host-ci.yml (single source there).
 env:
-  RIVET_PIN: 0db8b76396f70dde6d0a9c7935a0bd91d8c066f3
+  GLAZE_PIN: b1aa6e180b6cbc5e5d7160fd5dfc8c438b39e63b
 concurrency:
   # GitHub retains at most one pending job per concurrency group.
   # Every main push needs its own evidence; only newer revisions of the
@@ -41,15 +39,8 @@ jobs:
       - uses: Bogdanp/setup-racket@v1.15
         with:
           version: stable
-      - name: Install Rivet (pinned) and crypto (updater dependency)
+      - name: Install pinned Glaze and independent test crypto
         run: |
-          # TEMP (upstream outage): the catalog still serves keel@b36401d,
-          # which ships tests/documentation and hard-conflicts with rivet's
-          # own module path (keel@d56e38f renamed it; the catalog
-          # re-publish is pending). Pin the fixed keel first so --auto
-          # keeps it. Remove this line once the catalog serves keel >=
-          # d56e38f.
-          raco pkg install --auto --no-docs 'https://github.com/turlamai/keel.git#e11aa621df48daaa319b17ec742ffce808274c81'
-          raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#${{ env.RIVET_PIN }}' crypto
+          raco pkg install --auto --no-docs "https://github.com/turlamai/glaze.git#${GLAZE_PIN}" crypto
       - name: Domain core tests
         run: raco test racket/
