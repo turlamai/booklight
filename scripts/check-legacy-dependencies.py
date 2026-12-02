@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """Prevent legacy framework dependencies from returning during migration.
 
-Only the updater adapter and its regression tests may still import the
-retired framework. Remove these exceptions after the shared updater lands.
+Only the updater adapter, its regression tests and the temporary Windows
+package installer may reference the retired framework. Remove these
+exceptions after the shared updater lands.
 """
 from pathlib import Path
 import re
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-ALLOWED = {"app/updater.rkt", "racket/tests/updater-test.rkt"}
+ALLOWED = {
+    "app/updater.rkt",
+    "racket/tests/updater-test.rkt",
+    "scripts/ci-install-windows-deps.rkt",
+}
 LEGACY = re.compile(r"(?<![\w-])rivet(?:/|\b)", re.IGNORECASE)
 errors = []
 for directory in ("app", "host", "racket", "spike", "scripts"):
@@ -28,4 +33,4 @@ for retired in ("app/backend.rkt", "rivet-schema.json", "rivet.rktd"):
 if errors:
     print("Legacy dependency gate FAILED:", *errors, sep="\n")
     sys.exit(1)
-print("Legacy dependency gate PASS (only updater exceptions remain)")
+print("Legacy dependency gate PASS (only updater and installer exceptions remain)")
