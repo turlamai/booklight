@@ -59,7 +59,7 @@ def main() -> int:
 
     rpc_names = {r["name"] for r in contract["rpcs"]}
     source = (ROOT / "app/direct-api.rkt").read_text(encoding="utf-8")
-    handlers = re.findall(r"(?m)^  '([a-z0-9-]+) \\(lambda \\(args\\)", source)
+    handlers = re.findall(r"(?m)^  '([a-z0-9-]+) \(lambda \(args\)", source)
     if len(handlers) != len(set(handlers)):
         errors.append("duplicate application API handler")
     for missing in sorted(rpc_names - set(handlers)):
