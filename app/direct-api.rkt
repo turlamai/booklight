@@ -1,7 +1,7 @@
 #lang racket/base
 ;; JSON entry point for Glaze routes; no protocol framing.
 (require "api-values.rkt" "services.rkt" json)
-(provide call-service/json set-service-event-sink! stop-services!)
+(provide call-service/json set-service-event-sink! start-services! stop-services!)
 (define handlers (hasheq
   'annotation-recovery-pending (lambda (args) (encode-value 'Bool (service-annotation-recovery-pending (decode-value 'String (hash-ref args 'pdfPath (json-null))) (decode-value 'Bool (hash-ref args 'sidecar (json-null))))) )
   'chat (lambda (args) (encode-value 'StreamStart (service-chat (decode-value 'String (hash-ref args 'contextText (json-null))) (decode-value 'String (hash-ref args 'contextLabel (json-null))) (decode-value '(List (List String)) (hash-ref args 'history (json-null))) (decode-value 'String (hash-ref args 'userMessage (json-null))))) )
@@ -55,5 +55,6 @@
   'agent-refresh-proposals (lambda (args) (encode-value 'AgentSnapshot (service-agent-refresh-proposals)) )
   'agent-export-record (lambda (args) (encode-value 'Bytes (service-agent-export-record)) )))
 (define (call-service/json name args)
-  ((hash-ref handlers (string->symbol name)
-             (lambda () (error 'api "unknown RPC: ~a" name))) args))
+  (define handler (hash-ref handlers (string->symbol name)
+                            (lambda () (error 'api "unknown RPC: ~a" name))))
+  (call-with-service-lifetime (lambda () (handler args))))
