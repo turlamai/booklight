@@ -55,4 +55,5 @@
   'agent-refresh-proposals (lambda (args) (encode-value 'AgentSnapshot (service-agent-refresh-proposals)) )
   'agent-export-record (lambda (args) (encode-value 'Bytes (service-agent-export-record)) )))
 (define (call-service/json name args)
-  ((hash-ref handlers (string->symbol name)) args))
+  ((hash-ref handlers (string->symbol name)
+             (lambda () (error 'api "unknown RPC: ~a" name))) args))
