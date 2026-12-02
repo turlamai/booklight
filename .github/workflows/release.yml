@@ -16,7 +16,7 @@ concurrency:
 
 # The glaze pin lives in host-ci.yml (single source of truth); validate reads
 # it once and every build job consumes the output. The engine (racket/) still
-# The Glaze carrier packages the app; the legacy updater is a temporary runtime dependency.
+# The Glaze carrier packages the app; including its managed updater.
 # S6 retired the three native host legs.
 jobs:
   validate:
@@ -24,7 +24,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       glaze-pin: ${{ steps.pin.outputs.glaze-pin }}
-      rivet-pin: ${{ steps.pin.outputs.rivet-pin }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,15 +57,12 @@ jobs:
             echo "::error::UPDATE_ED25519_PRIVATE_KEY_B64 missing; skipping expensive platform builds rather than publishing without a signed feed"
             exit 1
           fi
-      - name: Read glaze + rivet pins from host-ci.yml
+      - name: Read Glaze pin from host-ci.yml
         id: pin
         run: |
           pin="$(grep -m1 -E '^ *GLAZE_PIN:' .github/workflows/host-ci.yml | sed -E 's/.*GLAZE_PIN:[[:space:]]*//')"
           test -n "$pin"
           echo "glaze-pin=$pin" >> "$GITHUB_OUTPUT"
-          rpin="$(grep -m1 -E '^ *RIVET_PIN:' .github/workflows/host-ci.yml | sed -E 's/.*RIVET_PIN:[[:space:]]*//')"
-          test -n "$rpin"
-          echo "rivet-pin=$rpin" >> "$GITHUB_OUTPUT"
 
   macos:
     name: macOS build (${{ matrix.arch }})
@@ -93,9 +89,8 @@ jobs:
           version: stable
           distribution: full
           architecture: ${{ matrix.racket-arch }}
-      - name: Install Rivet + Glaze (catalog)
+      - name: Install Glaze (catalog)
         run: |
-          raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#${{ needs.validate.outputs.rivet-pin }}'
           raco pkg install --auto --no-docs 'https://github.com/turlamai/glaze.git#${{ needs.validate.outputs.glaze-pin }}'
       - name: Provision Developer ID certificate
         if: env.MACOS_SIGNING_CONFIGURED == 'true'
@@ -213,12 +208,11 @@ jobs:
             throw "Unable to export trusted CA roots; refusing insecure TLS fallback"
           }
           "BOOKLIGHT_CI_CA_BUNDLE=$bundle" >> $env:GITHUB_ENV
-      - name: Install Rivet + Glaze (pinned, verified TLS)
+      - name: Install Glaze (pinned, verified TLS)
         env:
-          RIVET_PIN: ${{ needs.validate.outputs.rivet-pin }}
           GLAZE_PIN: ${{ needs.validate.outputs.glaze-pin }}
         shell: pwsh
-        run: racket scripts/ci-install-windows-deps.rkt --glaze
+        run: racket scripts/ci-install-windows-deps.rkt
       - name: Install WiX (v5; v7 requires EULA acceptance, v5 runs the v4 schema)
         run: |
           dotnet tool install --global wix --version 5.0.2
@@ -297,9 +291,8 @@ jobs:
           version: stable
           distribution: full
           architecture: ${{ matrix.arch }}
-      - name: Install Rivet + Glaze (catalog)
+      - name: Install Glaze (catalog)
         run: |
-          raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#${{ needs.validate.outputs.rivet-pin }}'
           raco pkg install --auto --no-docs 'https://github.com/turlamai/glaze.git#${{ needs.validate.outputs.glaze-pin }}'
       - name: Install packaging tooling
         run: |
