@@ -16,7 +16,7 @@
          crypto/all
          json
          rackunit
-         (only-in rivet/distribution
+         (only-in glaze/managed-update
                   base64-string->bytes
                   download-update
                   sha256-file/hex
@@ -33,9 +33,12 @@
                   update-manifest-version
                   updater-config
                   verify-signed-manifest
-                  write-signed-manifest)
+                  write-signed-manifest
+                  payload-bytes->manifest
+                  read-ed25519-private-key
+                  bytes->ed25519-public-key)
          ;; Transport injection for the managed worker: tests only.
-         (submod (lib "rivet/distribution/managed-updater.rkt") test-support)
+         (submod (lib "glaze/managed-update/managed-updater.rkt") test-support)
          racket/file
          racket/path
          racket/string
@@ -82,7 +85,7 @@
   (update-artifact (platform-symbol) (architecture-symbol)
                    url (sha256-bytes/hex bytes) (bytes-length bytes)
                    installer '()
-                   ;; rivet #271: component #f = the plain whole-app artifact.
+                   ;; component #f = the plain whole-app artifact.
                    #f))
 
 ;; A minimal one-shot HTTP artifact server: get-pure-port insists on a
@@ -121,7 +124,7 @@
 ;; (current-config-dir is the settings.rkt parameter the updater reads).
 (parameterize ([current-config-dir
                 (make-temporary-file "pdfgist-updater-home-~a" 'directory)])
-  (test-case "platform symbols match rivet release manifests"
+  (test-case "platform symbols match signed release manifests"
     (case (system-type 'os)
       [(macosx) (check-equal? (platform-symbol) 'macos)]
       [(windows) (check-equal? (platform-symbol) 'windows)]
@@ -241,7 +244,7 @@
   (test-case "a truncated download lands on the error phase with no .partial"
     (define payload (make-bytes 300000 42))
     ;; declare the full length but send half: the size gate must fail the
-    ;; download and rivet's partial cleanup must remove the residue
+    ;; download and managed partial cleanup must remove the residue
     (define-values (port-number stop-server!)
       (serve-artifact-payload! (subbytes payload 0 150000)
                                (bytes-length payload)))
@@ -273,7 +276,7 @@
     (with-output-to-file priv-path
       #:exists 'truncate
       (lambda () (write-bytes priv-der)))
-    (define test-pub (datum->pk-key (pk-key->datum priv 'rkt-public) 'rkt-public))
+    (define test-pub (bytes->ed25519-public-key (pk-key->datum priv 'SubjectPublicKeyInfo)))
     (define artifact-file (make-temporary-file "pdfgist-artifact-~a.zip"))
     (call-with-output-file artifact-file
       #:exists 'truncate
@@ -288,7 +291,7 @@
                               (file-size artifact-file)
                               'zip '() #f))))
     (define wrapped (open-output-bytes))
-    (write-signed-manifest manifest priv update-key-id wrapped)
+    (write-signed-manifest manifest (read-ed25519-private-key priv-path) update-key-id wrapped)
     (define verified
       (verify-signed-manifest (open-input-bytes (get-output-bytes wrapped))
                               test-pub
@@ -318,6 +321,23 @@
                  (string-append "Booklight-9.9.9.zip")))
     (delete-file priv-path)
     (delete-file artifact-file))
+
+  (test-case "existing Glaze release payload is accepted by managed updater"
+    ;; Exact artifact field shape emitted by scripts/make-update-manifest.sh.
+    ;; The historical feed includes signature:null, not a component key.
+    (define payload
+      (hasheq 'schema 1 'application_id app-identifier
+              'version "0.2.0" 'build 1 'channel "stable"
+              'published_at "2026-11-30T00:00:00Z"
+              'minimum_version "0.0.0" 'previous_version 'null
+              'rollback_allowed #t 'rollout 100
+              'artifacts
+              (list (hasheq 'platform "linux" 'architecture "x64"
+                            'url "https://example.com/booklight-0.2.0-linux-x64.tar.gz"
+                            'sha256 (make-string 64 #\0) 'size 128
+                            'installer "tar.gz" 'arguments '() 'signature 'null))))
+    (define parsed (payload-bytes->manifest (jsexpr->bytes payload)))
+    (check-equal? (update-manifest-version parsed) "0.2.0"))
 
   (test-case "embedded release identity is coherent"
     (check-equal? app-identifier "site.jrtx.booklight")

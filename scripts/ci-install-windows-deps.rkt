@@ -17,31 +17,9 @@
 
 (ssl-default-verify-sources (list bundle))
 
-(define keel-pin "e11aa621df48daaa319b17ec742ffce808274c81")
-(define rivet-pin (or (getenv "RIVET_PIN") "v0.16.0"))
-(define keel-url (format "https://github.com/turlamai/keel.git#~a" keel-pin))
-(define rivet-url (format "https://github.com/turlamai/rivet.git#~a" rivet-pin))
-(define include-crypto?
-  (for/or ([arg (in-vector (current-command-line-arguments))])
-    (equal? arg "--crypto")))
-(define glaze-only?
-  (member "--glaze-only" (vector->list (current-command-line-arguments))))
-(define include-glaze?
-  (for/or ([arg (in-vector (current-command-line-arguments))])
-    (or (equal? arg "--glaze") (equal? arg "--glaze-only"))))
-
-;; Exact equivalent of the previous two 'raco pkg install --auto --no-docs'
-;; calls, except the Racket TLS trust source is explicitly a verified CA file.
-;; The patched Keel must be installed first while the package catalog lags.
-(pkg-install-command #:auto #t #:no-docs #t keel-url)
-(unless glaze-only?
-  (if include-crypto?
-      (pkg-install-command #:auto #t #:no-docs #t rivet-url "crypto")
-      (pkg-install-command #:auto #t #:no-docs #t rivet-url)))
-;; pdf.js spike (#75 S0): the glaze carrier rides the same verified-TLS path.
-(when include-glaze?
-  (define glaze-pin (getenv "GLAZE_PIN"))
-  (unless (and glaze-pin (not (equal? glaze-pin "")))
-    (error 'ci-install-windows-deps "GLAZE_PIN is missing"))
-  (pkg-install-command #:auto #t #:no-docs #t
-                       (format "https://github.com/turlamai/glaze.git#~a" glaze-pin)))
+;; All production dependencies are resolved from the pinned Glaze package.
+(define glaze-pin (getenv "GLAZE_PIN"))
+(unless (and glaze-pin (regexp-match? #px"^[0-9a-f]{40}$" glaze-pin))
+  (error 'ci-install-windows-deps "GLAZE_PIN must be an immutable commit SHA"))
+(pkg-install-command #:auto #t #:no-docs #t
+                     (format "https://github.com/turlamai/glaze.git#~a" glaze-pin))
