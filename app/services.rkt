@@ -74,7 +74,7 @@
          service-agent-undo
          service-agent-refresh-proposals
          service-agent-export-record
-         set-service-event-sink! stop-services!)
+         set-service-event-sink! start-services! stop-services! call-with-service-lifetime)
 
 ;; ---- schema ----
 
@@ -92,6 +92,24 @@
 ;; Hosts can read the active backend locale (zh default); set-locale updates
 ;; it. The state is named backend-locale because the C++ name of the `locale`
 ;; setter (set_locale) collided with the set-locale RPC.
+;; Application-owned workers must outlive the HTTP/native request that
+;; launched them. Do not inherit a short-lived request custodian.
+(define service-owner-lock (make-semaphore 1))
+(define service-owner (box #f))
+(define application-parent (current-custodian))
+(define (start-services!)
+  (call-with-semaphore
+   service-owner-lock
+   (lambda ()
+     (unless (unbox service-owner)
+       (set-box! service-owner (make-custodian application-parent)))))
+  (void))
+(define (call-with-service-lifetime thunk)
+  (define owner
+    (call-with-semaphore service-owner-lock (lambda () (unbox service-owner))))
+  (unless owner (error 'api "application services not started"))
+  (parameterize ([current-custodian owner]) (thunk)))
+
 (define service-event-sink (box void))
 (define (set-service-event-sink! sink) (set-box! service-event-sink sink))
 (define (stream-chunk value) ((unbox service-event-sink) "stream-chunk" (encode-value 'StreamChunk value)))
@@ -674,6 +692,13 @@
 
 
 (define (stop-services!)
-  (define entries (with-streams-lock (lambda () (define es (hash-values streams)) (hash-clear! streams) es)))
-  (for ([entry (in-list entries)]) (custodian-shutdown-all (vector-ref entry 0)))
+  (define owner
+    (call-with-semaphore
+     service-owner-lock
+     (lambda ()
+       (define existing (unbox service-owner))
+       (set-box! service-owner #f)
+       existing)))
+  (when owner (custodian-shutdown-all owner))
+  (with-streams-lock (lambda () (hash-clear! streams)))
   (void))
