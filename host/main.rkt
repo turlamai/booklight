@@ -368,6 +368,7 @@
 
 ;; Application service lifecycle; events already carry JSON DTOs.
 (define (start-engine!)
+  (engine:start-services!)
   (engine:set-service-event-sink!
    (lambda (name payload) (bus-broadcast! bus (string->symbol name) payload))))
 (define (stop-engine!)
