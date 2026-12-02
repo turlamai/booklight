@@ -1,9 +1,9 @@
 #lang racket/base
 
-;; Online update support for Booklight, built on rivet/distribution's
+;; Online update support for Booklight, built on Glaze's
 ;; managed updater — the family pattern (taskly/payback/syncpilot): the
 ;; backend verifies and downloads the signed update artifact; the native
-;; host owns installation (rivet docs/release-and-updates.md). The managed
+;; host owns installation (Glaze release contract). The managed
 ;; instance owns candidate selection, the background worker, progress, the
 ;; stall/total watchdog, cancellation and the terminal state. This module
 ;; supplies the product identity, feed, staging paths, and the AppImage
@@ -15,15 +15,9 @@
 ;; installs (AGENTS.md data contract). It lives in a small sibling file,
 ;; <config-dir>/updater.json, owned entirely by this module.
 ;;
-;; Note on crypto factories: rivet/distribution pins the provider set to
-;; libcrypto at module load and deliberately avoids crypto/all — factory
-;; FFIs load at import time and the gmp factory kills embedded runtimes on
-;; hosts without libgmp. This module runs inside the embedded CS runtime,
-;; so it must not require crypto/all either (tests may, they are headless).
-
-(require crypto
+(require racket/random
          json
-         (only-in rivet/distribution
+         (only-in glaze/managed-update
                   make-updater
                   updater-check!
                   updater-download!
@@ -54,7 +48,7 @@
          rollout-bucket
          last-update-check-at)
 
-;; rivet release tooling emits these exact symbols into update manifests
+;; The release tooling emits these exact symbols into update manifests
 (define (platform-symbol)
   (case (system-type 'os)
     [(macosx) 'macos]
@@ -211,7 +205,7 @@
   (define self (string->path self-string))
   ;; Reserve a unique name, then remove the file: a failed verification
   ;; must not strand an empty staging file beside the running image
-  ;; (rivet's managed download cleans only its own .partial).
+  ;; (the managed download cleans only its own .partial).
   (define staged
     (make-temporary-file "pdfgist-update-~a.AppImage"
                          #f
@@ -264,7 +258,7 @@
    #:architecture (architecture-symbol)
    #:install-kind (update-install-kind)
    ;; The published feed's artifacts carry no component discriminator
-   ;; (rivet #271); 'app would silently select nothing.
+   ;; An 'app discriminator would silently select nothing.
    #:component #f
    ;; DER bytes: the managed updater decodes them lazily during the check.
    #:public-key (base64-string->bytes update-public-key-b64)
