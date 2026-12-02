@@ -221,6 +221,7 @@
            [else v])]))
 (define events (make-async-channel))
 (define event-types (hasheq 'stream-chunk 'StreamChunk 'stream-done 'StreamDone 'stream-error 'StreamError))
+(start-services!)
 (set-service-event-sink!
  (lambda (name payload)
    (async-channel-put events
@@ -679,8 +680,13 @@
 (check-exn exn:fail?
            (lambda () (call "agent-start" "" "测量" grant)))
 
+;; Simulate the HTTP request custodian being torn down immediately after
+;; the response. The task must continue under the application owner.
+(define request-owner (make-custodian))
 (define-values (agent-running _ea3)
-  (call "agent-start" "找出影响测量可比性的条件" "测量 条件" grant))
+  (parameterize ([current-custodian request-owner])
+    (call "agent-start" "找出影响测量可比性的条件" "测量 条件" grant)))
+(custodian-shutdown-all request-owner)
 (check-equal? (list-ref (list-ref agent-running 4) 4) "running")
 
 ;; staged phases run on the backend thread: poll to review
