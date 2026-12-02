@@ -232,7 +232,8 @@
 (struct reply (kind value) #:transparent)
 (define (send-request name . arguments)
   (with-handlers ([exn:fail? (lambda (e) (reply 'error (exn-message e)))])
-    (define spec (hash-ref specs (string->symbol name)))
+    (define spec (hash-ref specs (string->symbol name)
+                           (lambda () (error 'api "unknown RPC: ~a" name))))
     (check-equal? (length arguments) (length (cadr spec)))
     (define args
       (for/hasheq ([a (in-list (cadr spec))] [v (in-list arguments)])
