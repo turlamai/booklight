@@ -65,7 +65,7 @@ Reading is local. AI requests send selected text and conversation context to you
 
 Before every translation, summary or chat request, Booklight shows a native review dialog with the action, the selected scope and exact Unicode-character counts for document content, conversation history, your question and their total. Only **Continue** starts the provider request; **Cancel** leaves the typed question and conversation unchanged. The displayed total covers your content, not Booklight's additional provider instructions.
 
-Your API key is not written to `settings.json`. Booklight stores it in the operating system credential store (macOS Keychain, Linux Secret Service, or Windows DPAPI) and falls back to an owner-only file only when no desktop store is available. Provider error text is redacted before it can appear in a dialog or support log; `settings.json` keeps an empty `api_key` field for compatibility with older releases.
+On Windows, Booklight uses Windows Credential Manager via keyring-wincred. Existing DPAPI or historical file credentials are migrated for the active profile, verified by reading back the new credential before retiring the old files. A migration marker prevents stale files from restoring deleted credentials. Credential errors stop settings writes rather than silently writing a plaintext key. If migration fails, keep the original profile files and retry under the same Windows user; do not delete the migration marker or share the credential files. macOS Keychain and Linux Secret Service retain their existing owner-only file fallback when the desktop store is unavailable. Provider errors are redacted before display or logging.
 
 ## Known limits
 
