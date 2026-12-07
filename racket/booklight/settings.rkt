@@ -400,6 +400,8 @@
     (define stored? (write-stored-api-key key))
     ;; If no desktop store accepted the key, keep the v1 plaintext fallback in
     ;; an owner-only file rather than silently losing the credential.
+    (when (and (eq? (system-type) 'windows) (not stored?))
+      (error 'save-settings! "Windows credential storage failed; settings were not overwritten"))
     (define serialized-key (if stored? "" key))
     (define data (json-value->bytes (settings->storage settings serialized-key)))
     ;; Stage the complete new preferences file and atomically rename it.
