@@ -59,7 +59,7 @@ Booklight 不会复制旧 PDFGist 配置目录。如果仅存在
 
 每次翻译、总结或对话请求前，Booklight 都会用原生确认框显示操作类型、选定范围，以及文档内容、会话历史、你的问题和合计的精确 Unicode 字符数。只有点“继续”才会开始服务商请求；点“取消”会保留已输入问题，且不改变会话。合计只统计你的内容，不包含 Booklight 额外加入的服务商指令。
 
-API Key 不会写入 `settings.json`。Booklight 将其保存在操作系统凭据库（macOS 钥匙串、Linux Secret Service 或 Windows DPAPI）；仅在桌面凭据库不可用时退回仅本人可读的文件。服务商错误文本在进入对话框或支持日志前会脱敏；`settings.json` 中保留空的 `api_key` 字段以兼容旧版本。
+Windows 使用 keyring-wincred 接入 Windows 凭据管理器。旧 DPAPI 或历史文件凭据按当前配置目录迁移，新凭据读回校验成功后才清理旧文件。迁移标记防止残留文件恢复已删除的凭据。凭据异常会阻止设置保存，不会静默写入明文密钥。若迁移失败，请保留原配置目录文件，在同一 Windows 用户下重试；不要删除迁移标记或分享凭据文件。macOS 钥匙串和 Linux Secret Service 保留现有仅本人可读文件回退。服务商错误在显示或记录前脱敏。
 
 ## 已知限制
 
