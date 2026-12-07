@@ -17,6 +17,8 @@
 
 (require racket/bytes
          "credential-migration.rkt"
+         (only-in keyring get-password set-password! delete-password!)
+         (only-in keyring/backend/wincred make-keyring)
          racket/file
          racket/list
          racket/match
@@ -237,10 +239,6 @@
 ;; Windows never creates a plaintext fallback. The only legacy slot is
 ;; the product's historical service/account, scoped to this profile.
 (define (make-windows-secure-store config-dir)
-  (define make-keyring (dynamic-require 'keyring/backend/wincred 'make-keyring))
-  (define get-password (dynamic-require 'keyring 'get-password))
-  (define set-password! (dynamic-require 'keyring 'set-password!))
-  (define delete-password! (dynamic-require 'keyring 'delete-password!))
   (define profile (path->string (normal-case-path
                                  (simplify-path (path->complete-path config-dir) #f))))
   (define ring (make-keyring #:namespace (string-append "booklight:" profile)))
