@@ -4,6 +4,8 @@
 ;; and the redaction helper that keeps provider errors out of support logs.
 
 (require rackunit
+         racket/port
+         racket/system
          racket/file
          racket/path
          "../booklight/secure-store.rkt"
@@ -130,4 +132,38 @@
      (lambda ()
        (secure-store-delete a service account)
        (secure-store-delete b service account)
+       (delete-directory/files root)))))
+
+(when (eq? (system-type) 'windows)
+  (test-case "Windows migrates a real CurrentUser DPAPI blob"
+    (define root (make-temporary-file "booklight-dpapi-~a" 'directory))
+    (define legacy (build-path root "api-key.dpapi"))
+    (define store (make-platform-secure-store root))
+    (define powershell (find-executable-path "powershell.exe"))
+    (dynamic-wind
+     void
+     (lambda ()
+       (unless powershell (error 'test "PowerShell required for legacy fixture"))
+       (define-values (proc stdout stdin stderr)
+         (subprocess #f #f #f powershell "-NoProfile" "-NonInteractive" "-Command"
+                     (string-append
+                      "Add-Type -AssemblyName System.Security;"
+                      "$b=[Text.Encoding]::UTF8.GetBytes('synthetic-dpapi-key');"
+                      "$p=[Security.Cryptography.ProtectedData]::Protect($b,$null,'CurrentUser');"
+                      "[Convert]::ToBase64String($p)")))
+       (close-output-port stdin)
+       (define blob (port->bytes stdout))
+       (define diagnostic (port->bytes stderr))
+       (close-input-port stdout)
+       (close-input-port stderr)
+       (subprocess-wait proc)
+       (check-equal? (subprocess-status proc) 0)
+       (check-true (positive? (bytes-length blob)))
+       (call-with-output-file legacy (lambda (out) (write-bytes blob out)))
+       (check-equal? (secure-store-read store service account) #"synthetic-dpapi-key")
+       (check-false (file-exists? legacy))
+       (check-equal? (secure-store-read (make-platform-secure-store root) service account)
+                     #"synthetic-dpapi-key"))
+     (lambda ()
+       (secure-store-delete store service account)
        (delete-directory/files root)))))
