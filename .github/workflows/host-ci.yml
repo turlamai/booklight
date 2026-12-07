@@ -36,6 +36,7 @@ jobs:
         run: |
           raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#${GLAZE_RIVET_PIN}"
           raco pkg install --auto --no-docs "https://github.com/turlamai/glaze.git#${GLAZE_PIN}"
+          raco pkg install --auto --no-docs 'https://github.com/turlamai/keyring-wincred.git#v0.1.0'
       - name: Glaze schema baseline must be committed current
         shell: bash
         run: |
@@ -83,6 +84,7 @@ jobs:
         run: |
           raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#${GLAZE_RIVET_PIN}"
           raco pkg install --auto --no-docs "https://github.com/turlamai/glaze.git#${GLAZE_PIN}"
+          raco pkg install --auto --no-docs 'https://github.com/turlamai/keyring-wincred.git#v0.1.0'
       - name: Linux webview runtime deps
         if: runner.os == 'Linux'
         run: |
