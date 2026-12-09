@@ -97,7 +97,7 @@ jobs:
         run: |
           raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#${{ needs.validate.outputs.rivet-pin }}'
           raco pkg install --auto --no-docs 'https://github.com/turlamai/glaze.git#${{ needs.validate.outputs.glaze-pin }}'
-          raco pkg install --auto --no-docs 'https://github.com/turlamai/keyring-wincred.git#v0.1.0'
+          raco pkg install --auto --no-docs 'https://github.com/turlamai/keyring-wincred.git#v0.1.1'
       - name: Provision Developer ID certificate
         if: env.MACOS_SIGNING_CONFIGURED == 'true'
         env:
@@ -302,7 +302,7 @@ jobs:
         run: |
           raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#${{ needs.validate.outputs.rivet-pin }}'
           raco pkg install --auto --no-docs 'https://github.com/turlamai/glaze.git#${{ needs.validate.outputs.glaze-pin }}'
-          raco pkg install --auto --no-docs 'https://github.com/turlamai/keyring-wincred.git#v0.1.0'
+          raco pkg install --auto --no-docs 'https://github.com/turlamai/keyring-wincred.git#v0.1.1'
       - name: Install packaging tooling
         run: |
           sudo apt-get update
@@ -445,7 +445,7 @@ jobs:
       - name: Install Glaze (catalog; glaze/update signs and gates the feed)
         run: |
           raco pkg install --auto --no-docs 'https://github.com/turlamai/glaze.git#${{ needs.validate.outputs.glaze-pin }}'
-          raco pkg install --auto --no-docs 'https://github.com/turlamai/keyring-wincred.git#v0.1.0'
+          raco pkg install --auto --no-docs 'https://github.com/turlamai/keyring-wincred.git#v0.1.1'
       - name: Install OpenSSL 3
         run: brew install openssl@3
       - uses: actions/download-artifact@v4
