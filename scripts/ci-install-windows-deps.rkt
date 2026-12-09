@@ -44,4 +44,4 @@
                        (format "https://github.com/turlamai/glaze.git#~a" glaze-pin)))
 
 ;; Use the same verified CA sources for the native credential package.
-(pkg-install-command #:auto #t #:no-docs #t "https://github.com/turlamai/keyring-wincred.git#v0.1.0")
+(pkg-install-command #:auto #t #:no-docs #t "https://github.com/turlamai/keyring-wincred.git#v0.1.1")
