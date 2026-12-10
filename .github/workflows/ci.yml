@@ -49,5 +49,6 @@ jobs:
           # d56e38f.
           raco pkg install --auto --no-docs 'https://github.com/turlamai/keel.git#e11aa621df48daaa319b17ec742ffce808274c81'
           raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#${{ env.RIVET_PIN }}' crypto
+          raco pkg install --auto --no-docs 'https://github.com/turlamai/keyring-wincred.git#v0.1.1'
       - name: Domain core tests
         run: raco test racket/

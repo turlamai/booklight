@@ -42,3 +42,6 @@
     (error 'ci-install-windows-deps "GLAZE_PIN is missing"))
   (pkg-install-command #:auto #t #:no-docs #t
                        (format "https://github.com/turlamai/glaze.git#~a" glaze-pin)))
+
+;; Use the same verified CA sources for the native credential package.
+(pkg-install-command #:auto #t #:no-docs #t "https://github.com/turlamai/keyring-wincred.git#v0.1.1")

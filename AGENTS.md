@@ -71,7 +71,7 @@ racket host/verify.rkt     # 真实窗口验收（boot/e2e/s2–s5/drop 像素�
   载体路由 + 基线同步改（`raco glaze schema check` 门禁）
 - **宿主只做渲染与交互**：业务一律走 RPC；定时器/调度/HTTP/存储/PDF 手术都在 Racket 后端
 - **PDF 页级操作走领域核心**：`racket/booklight/pdfdoc.rkt` 是自研最小读写器，不引第三方 PDF 库；编辑全在内存，宿主负责落盘
-- **BYOK 密钥**：走 `racket/booklight/secure-store.rkt`（macOS Keychain / Linux Secret Service / Windows DPAPI，失败时仅本人可读文件回退）；不得写入 `settings.json`，错误与诊断必须经 `llm.rkt` 的 `redact-secret` 脱敏
+- **BYOK 密钥**：走 `racket/booklight/secure-store.rkt`（macOS Keychain / Linux Secret Service（保留仅本人可读文件回退）/ Windows Credential Manager（keyring-wincred，旧 DPAPI 与历史文件经读回校验迁移，失败不回退明文））；不得写入 `settings.json`，错误与诊断必须经 `llm.rkt` 的 `redact-secret` 脱敏
 - **损坏输入预算**：EPUB 与 PDF 都必须在领域核心内先校验资源预算（`EPUB_RESOURCE_LIMIT[...]` / `PDF_RESOURCE_LIMIT[...]`），失败即报错，不得先分配再失败
 - **视觉契约**：`design/DESIGN.md` 是设计系统的单一说明；三平台共享同一份
   web UI（`host/web/`）与 `design/prototype/shared.css` token，不得各做一套交互
